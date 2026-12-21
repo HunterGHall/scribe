@@ -1,3 +1,4 @@
+import getpass
 import json
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def load():
     # Start with the first choice of each, and no extra instructions.
     settings = {name: options[0] for name, options in CHOICES.items()}
     settings["extra"] = ""
+    settings["api_key"] = ""
 
     if FILE.exists():
         try:
@@ -58,6 +60,7 @@ def show(settings):
     print(f"2. Release style       {settings['release_style']}")
     print(f"3. Model               {settings['model']}")
     print(f"4. Extra instructions  {settings['extra'] or '(none)'}")
+    print(f"5. API key             {'(saved)' if settings['api_key'] else '(not set)'}")
     print("q. Save and quit")
 
 
@@ -77,6 +80,13 @@ def menu():
                 settings[name] = pick(settings[name], CHOICES[name])
             elif answer == "4":
                 settings["extra"] = input("Instructions (Enter to clear): ").strip()
+            elif answer == "5":
+                # getpass keeps the key off the screen.
+                key = getpass.getpass("Paste key, hidden (Enter to keep, - to remove): ").strip()
+                if key == "-":
+                    settings["api_key"] = ""
+                elif key:
+                    settings["api_key"] = key
     except (KeyboardInterrupt, EOFError):
         print("\nClosed without saving.")
         return

@@ -32,7 +32,7 @@ def get_staged_diff():
     return result.stdout
 
 
-def ask_claude(diff, style, extra, model):
+def ask_claude(diff, style, extra, model, api_key):
     prompt = f"{PROMPT}\n{STYLES[style]}"
     if extra:
         prompt += f"\nExtra instructions from the user: {extra}"
@@ -43,7 +43,8 @@ def ask_claude(diff, style, extra, model):
     if model != "claude-haiku-5-5":
         options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
-    client = anthropic.Anthropic()
+    # With no saved key, the SDK looks for ANTHROPIC_API_KEY.
+    client = anthropic.Anthropic(api_key=api_key)
     response = client.beta.messages.create(
         model=model,
         max_tokens=16000,
@@ -70,11 +71,12 @@ def main(args, saved={}):
         style = args.pop(0)
     extra = " ".join([saved.get("extra", ""), *args]).strip()
     model = saved.get("model", "claude-opus-5-5")
+    api_key = saved.get("api_key") or None
 
     diff = get_staged_diff()
     if not diff:
         sys.exit("Nothing staged. Run 'git add' first.")
-    print(ask_claude(diff, style, extra, model))
+    print(ask_claude(diff, style, extra, model, api_key))
 
 
 if __name__ == "__main__":
