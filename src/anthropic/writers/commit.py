@@ -21,12 +21,16 @@ def get_staged_diff():
     return result.stdout
 
 
-def ask_claude(diff):
+def ask_claude(diff, extra):
+    prompt = PROMPT
+    if extra:
+        prompt += f"\nExtra instructions from the user: {extra}"
+
     client = anthropic.Anthropic()
     response = client.beta.messages.create(
         model="claude-opus-5-5",
         max_tokens=16000,
-        system=PROMPT,
+        system=prompt,
         messages=[{"role": "user", "content": diff}],
         # If the model declines, let the API retry on another one.
         betas=["server-side-fallback-2026-07-01"],
@@ -42,13 +46,13 @@ def ask_claude(diff):
     return text
 
 
-def main():
+def main(extra=""):
     sys.stdout.reconfigure(encoding="utf-8")
     diff = get_staged_diff()
     if not diff:
         sys.exit("Nothing staged. Run 'git add' first.")
-    print(ask_claude(diff))
+    print(ask_claude(diff, extra))
 
 
 if __name__ == "__main__":
-    main()
+    main(" ".join(sys.argv[1:]))

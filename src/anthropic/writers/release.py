@@ -32,12 +32,16 @@ def get_commits():
     return log.stdout
 
 
-def ask_claude(commits):
+def ask_claude(commits, extra):
+    prompt = PROMPT
+    if extra:
+        prompt += f"\nExtra instructions from the user: {extra}"
+
     client = anthropic.Anthropic()
     response = client.beta.messages.create(
         model="claude-opus-5-5",
         max_tokens=16000,
-        system=PROMPT,
+        system=prompt,
         messages=[{"role": "user", "content": commits}],
         # If the model declines, let the API retry on another one.
         betas=["server-side-fallback-2026-07-01"],
@@ -53,13 +57,13 @@ def ask_claude(commits):
     return text
 
 
-def main():
+def main(extra=""):
     sys.stdout.reconfigure(encoding="utf-8")
     commits = get_commits()
     if not commits:
         sys.exit("No new commits since the last tag.")
-    print(ask_claude(commits))
+    print(ask_claude(commits, extra))
 
 
 if __name__ == "__main__":
-    main()
+    main(" ".join(sys.argv[1:]))
