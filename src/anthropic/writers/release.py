@@ -40,20 +40,24 @@ def get_commits():
     return log.stdout
 
 
-def ask_claude(commits, style, extra):
+def ask_claude(commits, style, extra, model):
     prompt = f"{PROMPT}\n{STYLES[style]}"
     if extra:
         prompt += f"\nExtra instructions from the user: {extra}"
 
+    # If the model declines, let the API retry on another one.
+    # Haiku does not offer this.
+    options = {}
+    if model != "claude-haiku-5-5":
+        options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+
     client = anthropic.Anthropic()
     response = client.beta.messages.create(
-        model="claude-opus-5-5",
+        model=model,
         max_tokens=16000,
         system=prompt,
         messages=[{"role": "user", "content": commits}],
-        # If the model declines, let the API retry on another one.
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        **options,
     )
     if response.stop_reason != "end_turn":
         sys.exit(f"Claude stopped early: {response.stop_reason}")
@@ -65,19 +69,20 @@ def ask_claude(commits, style, extra):
     return text
 
 
-def main(args):
+def main(args, saved={}):
     sys.stdout.reconfigure(encoding="utf-8")
 
     # An optional style name comes first. The rest is extra instructions.
-    style = "user"
+    style = saved.get("release_style", "user")
     if args and args[0] in STYLES:
         style = args.pop(0)
-    extra = " ".join(args)
+    extra = " ".join([saved.get("extra", ""), *args]).strip()
+    model = saved.get("model", "claude-opus-5-5")
 
     commits = get_commits()
     if not commits:
         sys.exit("No new commits since the last tag.")
-    print(ask_claude(commits, style, extra))
+    print(ask_claude(commits, style, extra, model))
 
 
 if __name__ == "__main__":

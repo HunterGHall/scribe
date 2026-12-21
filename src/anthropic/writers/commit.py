@@ -32,20 +32,24 @@ def get_staged_diff():
     return result.stdout
 
 
-def ask_claude(diff, style, extra):
+def ask_claude(diff, style, extra, model):
     prompt = f"{PROMPT}\n{STYLES[style]}"
     if extra:
         prompt += f"\nExtra instructions from the user: {extra}"
 
+    # If the model declines, let the API retry on another one.
+    # Haiku does not offer this.
+    options = {}
+    if model != "claude-haiku-5-5":
+        options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+
     client = anthropic.Anthropic()
     response = client.beta.messages.create(
-        model="claude-opus-5-5",
+        model=model,
         max_tokens=16000,
         system=prompt,
         messages=[{"role": "user", "content": diff}],
-        # If the model declines, let the API retry on another one.
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        **options,
     )
     if response.stop_reason != "end_turn":
         sys.exit(f"Claude stopped early: {response.stop_reason}")
@@ -57,19 +61,20 @@ def ask_claude(diff, style, extra):
     return text
 
 
-def main(args):
+def main(args, saved={}):
     sys.stdout.reconfigure(encoding="utf-8")
 
     # An optional style name comes first. The rest is extra instructions.
-    style = "conventional"
+    style = saved.get("commit_style", "conventional")
     if args and args[0] in STYLES:
         style = args.pop(0)
-    extra = " ".join(args)
+    extra = " ".join([saved.get("extra", ""), *args]).strip()
+    model = saved.get("model", "claude-opus-5-5")
 
     diff = get_staged_diff()
     if not diff:
         sys.exit("Nothing staged. Run 'git add' first.")
-    print(ask_claude(diff, style, extra))
+    print(ask_claude(diff, style, extra, model))
 
 
 if __name__ == "__main__":
