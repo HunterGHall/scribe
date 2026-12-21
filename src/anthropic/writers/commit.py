@@ -4,9 +4,20 @@ import sys
 import anthropic
 
 PROMPT = """Write a git commit message for the diff below.
-The first line is a short summary under 60 characters, starting with a verb.
-If the change needs explaining, add a blank line and a few short sentences.
 Reply with the commit message only."""
+
+# The first style is the default.
+STYLES = {
+    "conventional": """Use Conventional Commits, such as "feat: add login" or "fix: stop crash".
+One line under 72 characters, with no period at the end. No body.""",
+    "normal": """One plain sentence starting with a verb, such as "Add login form".
+No prefix and no emoji. Under 72 characters. No body.""",
+    "gitmoji": """Start with one fitting gitmoji (✨ feature, 🐛 bug fix, 📝 docs,
+♻️ refactor, ✅ tests, 🔧 config), then a short description.
+One line under 72 characters. No body.""",
+    "detailed": """A Conventional Commits first line under 72 characters,
+then a blank line, then 2 to 5 short bullet points on what changed and why.""",
+}
 
 
 def get_staged_diff():
@@ -21,8 +32,8 @@ def get_staged_diff():
     return result.stdout
 
 
-def ask_claude(diff, extra):
-    prompt = PROMPT
+def ask_claude(diff, style, extra):
+    prompt = f"{PROMPT}\n{STYLES[style]}"
     if extra:
         prompt += f"\nExtra instructions from the user: {extra}"
 
@@ -46,13 +57,20 @@ def ask_claude(diff, extra):
     return text
 
 
-def main(extra=""):
+def main(args):
     sys.stdout.reconfigure(encoding="utf-8")
+
+    # An optional style name comes first. The rest is extra instructions.
+    style = "conventional"
+    if args and args[0] in STYLES:
+        style = args.pop(0)
+    extra = " ".join(args)
+
     diff = get_staged_diff()
     if not diff:
         sys.exit("Nothing staged. Run 'git add' first.")
-    print(ask_claude(diff, extra))
+    print(ask_claude(diff, style, extra))
 
 
 if __name__ == "__main__":
-    main(" ".join(sys.argv[1:]))
+    main(sys.argv[1:])

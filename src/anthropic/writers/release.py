@@ -4,9 +4,17 @@ import sys
 import anthropic
 
 PROMPT = """Write release notes in Markdown from the git commit messages below.
-Group them under headings such as Added, Changed and Fixed.
-Skip empty headings. Write for the people who use the software.
-Only mention what the commits say. Reply with the release notes only."""
+Skip empty headings. Only mention what the commits say.
+Reply with the release notes only."""
+
+# The first style is the default.
+STYLES = {
+    "user": """Write for the people who use the software, in plain language.
+Group under New, Improved and Fixed. Leave out internal work such as tests
+and refactoring. No commit hashes.""",
+    "developer": """Write for developers. Group under Features, Fixes, Refactoring,
+Documentation and Chores. End each bullet with its commit hash in brackets.""",
+}
 
 
 def run_git(*args):
@@ -23,17 +31,17 @@ def get_commits():
     tag = run_git("describe", "--tags", "--abbrev=0")
 
     if tag.returncode == 0:
-        log = run_git("log", f"{tag.stdout.strip()}..HEAD", "--format=- %s%n%b")
+        log = run_git("log", f"{tag.stdout.strip()}..HEAD", "--format=- %h %s%n%b")
     else:
-        log = run_git("log", "--format=- %s%n%b")
+        log = run_git("log", "--format=- %h %s%n%b")
 
     if log.returncode != 0:
         sys.exit(log.stderr)
     return log.stdout
 
 
-def ask_claude(commits, extra):
-    prompt = PROMPT
+def ask_claude(commits, style, extra):
+    prompt = f"{PROMPT}\n{STYLES[style]}"
     if extra:
         prompt += f"\nExtra instructions from the user: {extra}"
 
@@ -57,13 +65,20 @@ def ask_claude(commits, extra):
     return text
 
 
-def main(extra=""):
+def main(args):
     sys.stdout.reconfigure(encoding="utf-8")
+
+    # An optional style name comes first. The rest is extra instructions.
+    style = "user"
+    if args and args[0] in STYLES:
+        style = args.pop(0)
+    extra = " ".join(args)
+
     commits = get_commits()
     if not commits:
         sys.exit("No new commits since the last tag.")
-    print(ask_claude(commits, extra))
+    print(ask_claude(commits, style, extra))
 
 
 if __name__ == "__main__":
-    main(" ".join(sys.argv[1:]))
+    main(sys.argv[1:])
