@@ -1,5 +1,7 @@
 import subprocess
 import sys
+import os
+from prompt_toolkit import prompt
 
 import anthropic
 
@@ -62,6 +64,15 @@ def ask_claude(diff, style, extra, model, api_key):
     return text
 
 
+def count_lines(text):
+    return text.count("\n") + 1
+
+
+def clear_lines(count):
+    # Move up one line and erase it, "count" times.
+    print("\033[F\033[K" * count, end="", flush=True)
+
+
 def main(args, saved={}):
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -76,7 +87,28 @@ def main(args, saved={}):
     diff = get_staged_diff()
     if not diff:
         sys.exit("Nothing staged. Run 'git add' first.")
-    print(ask_claude(diff, style, extra, model, api_key))
+    message = ask_claude(diff, style, extra, model, api_key)
+    
+    while True:
+        print(message)
+        option = input("\n[y] commit  [e] edit   [r] retry   [n] cancel\n> ")
+        # The message, a blank line, the menu and the ">" line.
+        shown = count_lines(message) + 3
+        match option:
+            case "y" | "Y":
+                subprocess.run(["git", "commit", "-m", message])
+            case "e" | "E":
+                message = prompt(default=message)
+                # The editor added its own lines below the menu.
+                clear_lines(shown + count_lines(message))
+            case "r" | "R":
+                message = ask_claude(diff, style, extra, model, api_key)
+                clear_lines(shown)
+            case "n" | "N":
+                break
+            case _:
+                print("\nUnrecognized command.")
+                break
 
 
 if __name__ == "__main__":
