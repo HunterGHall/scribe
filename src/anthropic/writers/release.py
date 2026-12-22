@@ -1,5 +1,8 @@
 import subprocess
 import sys
+from datetime import date
+from pathlib import Path
+from prompt_toolkit import prompt
 
 import anthropic
 
@@ -70,6 +73,26 @@ def ask_claude(commits, style, extra, model, api_key):
     return text
 
 
+def save_notes(notes):
+    top = run_git("rev-parse", "--show-toplevel").stdout.strip()
+    file = Path(top) / "CHANGELOG.md"
+
+    old = file.read_text(encoding="utf-8") if file.exists() else ""
+    # The newest notes go first.
+    text = f"## {date.today()}\n\n{notes.strip()}\n\n{old}"
+    file.write_text(text, encoding="utf-8")
+    print(f"Saved to {file}")
+
+
+def count_lines(text):
+    return text.count("\n") + 1
+
+
+def clear_lines(count):
+    # Move up one line and erase it, "count" times.
+    print("\033[F\033[K" * count, end="", flush=True)
+
+
 def main(args, saved={}):
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -84,7 +107,35 @@ def main(args, saved={}):
     commits = get_commits()
     if not commits:
         sys.exit("No new commits since the last tag.")
-    print(ask_claude(commits, style, extra, model, api_key))
+    notes = ask_claude(commits, style, extra, model, api_key)
+
+    while True:
+        print(notes)
+        option = input("\n[y] save  [e] edit   [r] retry   [n] cancel\n> ")
+        shown = count_lines(notes) + 3
+        match option:
+            case "y" | "Y":
+                save_notes(notes)
+                break
+            case "e" | "E":
+                print("Press Esc, then Enter, when you are done.")
+                try:
+                    notes = prompt(default=notes, multiline=True)
+                except KeyboardInterrupt:
+                    pass  # Keep the old notes.
+                # The hint and the editor added their own lines.
+                clear_lines(shown + 1 + count_lines(notes))
+            case "r" | "R":
+                try:
+                    notes = ask_claude(commits, style, extra, model, api_key)
+                except KeyboardInterrupt:
+                    pass  # Keep the old notes.
+                clear_lines(shown)
+            case "n" | "N":
+                break
+            case _:
+                print("\nUnrecognized command.")
+                break
 
 
 if __name__ == "__main__":
