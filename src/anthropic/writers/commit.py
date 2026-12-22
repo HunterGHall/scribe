@@ -97,12 +97,19 @@ def main(args, saved={}):
         match option:
             case "y" | "Y":
                 subprocess.run(["git", "commit", "-m", message])
+                break
             case "e" | "E":
-                message = prompt(default=message)
+                try:
+                    message = prompt(default=message)
+                except KeyboardInterrupt:
+                    pass  # Keep the old message.
                 # The editor added its own lines below the menu.
                 clear_lines(shown + count_lines(message))
             case "r" | "R":
-                message = ask_claude(diff, style, extra, model, api_key)
+                try:
+                    message = ask_claude(diff, style, extra, model, api_key)
+                except KeyboardInterrupt:
+                    pass  # Keep the old message.
                 clear_lines(shown)
             case "n" | "N":
                 break
