@@ -45,11 +45,11 @@ def ask_claude(diff, style, extra, model, api_key):
     if model != "claude-haiku-5-5":
         options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
-    # With no saved key, the SDK looks for ANTHROPIC_API_KEY.
     client = anthropic.Anthropic(api_key=api_key)
     response = client.beta.messages.create(
         model=model,
         max_tokens=16000,
+        cache_control={"type": "ephemeral"},
         system=prompt,
         messages=[{"role": "user", "content": diff}],
         **options,

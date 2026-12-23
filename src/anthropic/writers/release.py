@@ -59,6 +59,7 @@ def ask_claude(commits, style, extra, model, api_key):
     response = client.beta.messages.create(
         model=model,
         max_tokens=16000,
+        cache_control={"type": "ephemeral"},
         system=prompt,
         messages=[{"role": "user", "content": commits}],
         **options,
